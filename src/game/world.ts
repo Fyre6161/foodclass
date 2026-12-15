@@ -109,24 +109,35 @@ export function generateWorld(seed: number): World {
   };
 
   // Ensure every food type gets generous spawn spots in its home biome.
-  const landCenter: Record<Biome, { x: number; y: number }> = {} as never;
+  const landCenter: Record<string, { x: number; y: number }> = {};
   LAND_BIOMES.forEach((b, i) => {
     const angle = (i / 6) * Math.PI * 2 - Math.PI;
     const d = radius * 0.62;
     landCenter[b] = { x: cx + Math.cos(angle) * d, y: cy + Math.sin(angle) * d };
   });
+  // Ocean foods spawn along the shoreline ring, not around a center point.
+  const oceanRing = { inner: radius * 0.74, outer: radius * 0.82 };
 
   for (const def of FOODS) {
-    const home = landCenter[def.biome];
     const spread = def.rarity === "legendary" ? radius * 0.06 : def.rarity === "rare" ? radius * 0.14 : radius * 0.26;
     const count = def.rarity === "legendary" ? 1 : def.rarity === "rare" ? 6 : def.rarity === "uncommon" ? 10 : 14;
     for (let i = 0; i < count; i++) {
       let placed = false;
       for (let tries = 0; tries < 30 && !placed; tries++) {
-        const angle = rand() * Math.PI * 2;
-        const d = Math.sqrt(rand()) * spread + (def.rarity === "legendary" ? 0 : radius * 0.06);
-        const x = home.x + Math.cos(angle) * d;
-        const y = home.y + Math.sin(angle) * d;
+        let x: number;
+        let y: number;
+        if (def.biome === "ocean") {
+          const a = rand() * Math.PI * 2;
+          const d = oceanRing.inner + rand() * (oceanRing.outer - oceanRing.inner);
+          x = cx + Math.cos(a) * d;
+          y = cy + Math.sin(a) * d;
+        } else {
+          const home = landCenter[def.biome];
+          const angle = rand() * Math.PI * 2;
+          const d = Math.sqrt(rand()) * spread + (def.rarity === "legendary" ? 0 : radius * 0.06);
+          x = home.x + Math.cos(angle) * d;
+          y = home.y + Math.sin(angle) * d;
+        }
         if (x < 100 || y < 100 || x > size - 100 || y > size - 100) continue;
         if (!isLand(x, y)) continue;
         const b = biomeOf(x, y);
